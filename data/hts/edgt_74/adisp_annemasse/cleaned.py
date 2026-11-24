@@ -86,6 +86,21 @@ def resolve_days(day):
         raise RuntimeError(f"Invalid type for day parameter: {type(day)}. Expected str or list.")
     
 
+def fill_household_day(df_persons):
+    """Only the members interviewed about their trips (PENQ = 1) have a
+    survey day (JOUR): the others get the one of their household, so that
+    the day filter keeps the whole household and household_size counts all
+    its members. They are removed in the reweighted stage (no trips)."""
+    df_persons = df_persons.copy()
+    household_day = df_persons.dropna(subset = ["JOUR"]).groupby("edgt_household_id")["JOUR"].first()
+
+    missing = df_persons["JOUR"].isna()
+    df_persons.loc[missing, "JOUR"] = df_persons.loc[missing, "edgt_household_id"].map(household_day)
+    print("Survey day of the household given to %d persons not interviewed about their trips" % missing.sum())
+
+    return df_persons
+
+
 def filter_by_days(df, days):
     day_ints = [DAY_TO_INT[d] for d in days]
     return df[df["JOUR"].isin(day_ints)]
@@ -124,6 +139,7 @@ def execute(context):
             f"Please select ENTD as HTS or choose another day."
         )    
     
+    df_persons     = fill_household_day(df_persons)
     initial_length = len(df_persons)
     df_persons     = filter_by_days(df_persons, days)
     final_length   = len(df_persons)

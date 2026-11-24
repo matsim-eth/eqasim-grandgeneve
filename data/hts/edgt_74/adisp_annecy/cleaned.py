@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 import data.hts.hts as hts
-from data.hts.edgt_74.adisp_annemasse.cleaned import clean_pt_subscription
+from data.hts.edgt_74.adisp_annemasse.cleaned import clean_pt_subscription, fill_household_day
 
 """
 This stage cleans the Annemasse EDGT (Adisp version).
@@ -101,6 +101,7 @@ def execute(context):
             f"Please select ENTD as HTS or choose another day."
         )    
     
+    df_persons     = fill_household_day(df_persons)
     initial_length = len(df_persons)
     df_persons     = filter_by_days(df_persons, days)
     final_length   = len(df_persons)

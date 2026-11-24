@@ -174,6 +174,13 @@ config:
   ## (by home commune, age range and census place of study, MOBSCO) and matches on the
   ## home-place of study distance class, see synthesis.population.spatial.primary.education_first
   education_location_method: before_matching # "after_matching", "before_matching"
+
+  ## PT subscriptions: of the matched HTS respondent ("matching"), or drawn from a
+  ## model fitted on the EDGT74 and corrected to 2023 with the Lemanic Panel in the
+  ## Annemasse area ("model", see synthesis.population.pt_subscriptions.model; needs
+  ## both location methods above = before_matching). The matched values are kept as
+  ## has_pt_subscription_matched, pt_subscription_network_matched, ...
+  pt_subscription_method: model # "matching", "model"
   # canton_codes_path: communes_2023/communes-france-2023.csv
 
   ## When running matsim

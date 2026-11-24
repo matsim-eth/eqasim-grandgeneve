@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 import data.hts.edgt_74.adisp_merge.merge as edgt74_merge
+import synthesis.population.pt_subscriptions.model as pt_subscription_model
 
 """
 This stage fuses census data with HTS data.
@@ -39,6 +40,18 @@ def configure(context):
             context.config("education_location_method", "after_matching")
             if context.config("education_location_method") == "before_matching":
                 context.stage("synthesis.population.spatial.primary.education_first")
+
+            # PT subscription: of the matched respondent ("matching"), or
+            # drawn from the EDGT model corrected with the Lemanic Panel
+            # ("model", see synthesis.population.pt_subscriptions.model),
+            # which needs the places of work and study
+            context.config("pt_subscription_method", "matching")
+            if context.config("pt_subscription_method") == "model":
+                if context.config("work_location_method") != "before_matching" or context.config("education_location_method") != "before_matching":
+                    raise RuntimeError("pt_subscription_method = model needs work_location_method and education_location_method = before_matching")
+
+                context.stage("synthesis.population.pt_subscriptions.model")
+                context.stage("data.spatial.municipality_types")
 
 
 def execute(context):
@@ -207,5 +220,39 @@ def execute(context):
             work_outside = df_population["person_id"].map(df_work_first.set_index("person_id")["work_outside"])
             f_employed = work_outside.notna()
             df_population.loc[f_employed, "is_crossperim_person"] = work_outside[f_employed].astype(bool)
+
+        if context.config("pt_subscription_method") == "model":
+            df_population = draw_pt_subscriptions(context, df_population, df_zones, df_cantons, df_homes)
+
+    return df_population
+
+
+def draw_pt_subscriptions(context, df_population, df_zones, df_cantons, df_homes):
+    """Replaces the matched respondent's PT subscription with one drawn
+    from the model of synthesis.population.pt_subscriptions.model; the
+    matched values are kept as *_matched."""
+    model = context.stage("synthesis.population.pt_subscriptions.model")
+
+    df_persons = pt_subscription_model.synthetic_persons(
+        df_population, df_homes,
+        context.stage("synthesis.population.spatial.primary.work_first"),
+        context.stage("synthesis.population.spatial.primary.education_first"),
+        df_zones, df_cantons, context.stage("data.spatial.municipality_types"))
+    assert (df_persons["person_id"].values == df_population["person_id"].values).all()
+
+    random = np.random.default_rng([context.config("random_seed"), 1])
+    network, funding, probability, corrected = pt_subscription_model.predict(model, df_persons, random)
+
+    for column in ["has_pt_subscription", "pt_subscription_network", "pt_subscription_funding"]:
+        df_population[column + "_matched"] = df_population[column]
+
+    df_population["has_pt_subscription"] = network != "none"
+    df_population["pt_subscription_network"] = pd.Categorical(network)
+    df_population["pt_subscription_funding"] = pd.Categorical(funding)
+    df_population["pt_subscription_probability"] = probability
+
+    print("PT subscriptions drawn from the model: %.2f%% of the persons (%.2f%% with the matched respondent's), "
+        "Lemanic Panel correction for %d persons" % (
+        100 * df_population["has_pt_subscription"].mean(), 100 * df_population["has_pt_subscription_matched"].mean(), corrected.sum()))
 
     return df_population
