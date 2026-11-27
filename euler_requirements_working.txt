@@ -23,6 +23,15 @@ osmium==4.2.0
 py7zr==1.1.2
 
 
+statsmodels==0.14.2
+folium==0.17.0
+branca==0.7.2
+pyreadstat==1.2.7
+joblib==1.4.2
+pydeck==0.9.1
+requests==2.32.3
+
+
 # synpp==1.6.1
 # osmium==4.0.2
 # matplotlib==3.7.1

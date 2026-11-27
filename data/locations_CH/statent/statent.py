@@ -249,12 +249,16 @@ def find_statent_matches_for_international_organizations(context):
     gdf_orgs["org_lat"] = df_orgs["lat"].values
     gdf_orgs["org_lon"] = df_orgs["lon"].values
 
-    # "dwithin" (not sjoin_nearest) gets every STATENT establishment within
-    # range, not just the single closest one.
+    # Every STATENT establishment within range (not sjoin_nearest, which keeps
+    # only the single closest one). Buffer + "intersects" rather than
+    # predicate = "dwithin", distance = ..., which needs geopandas >= 1.0
+    # (Euler is pinned to 0.14).
+    gdf_orgs_buffered = gdf_orgs.copy()
+    gdf_orgs_buffered["geometry"] = gdf_orgs.geometry.buffer(MATCH_MAX_DISTANCE_M)
     candidates = gpd.sjoin(
-        gdf_orgs, gdf_statent, how = "inner",
-        predicate = "dwithin", distance = MATCH_MAX_DISTANCE_M,
+        gdf_orgs_buffered, gdf_statent, how = "inner", predicate = "intersects",
     )
+    candidates["geometry"] = gdf_orgs.geometry.loc[candidates.index].values
     right_geometry = gpd.GeoSeries(
         gdf_statent.geometry.values[candidates["index_right"].values],
         index = candidates.index, crs = gdf_statent.crs,
