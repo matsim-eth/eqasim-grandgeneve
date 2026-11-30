@@ -115,7 +115,9 @@ def execute(context):
     hhlreldiff    = hhldiff / hhl_length1 * 100
 
     trips_length1 = len(df_trips)
-    df_trips      = df_trips[df_trips["edgt_person_id"].isin(df_trips["edgt_person_id"].values.tolist())]
+    # edgt_person_id (PER) is only unique within a household, so match on the (household, person) pair
+    person_keys   = pd.MultiIndex.from_frame(df_persons[["edgt_household_id", "edgt_person_id"]])
+    df_trips      = df_trips[pd.MultiIndex.from_frame(df_trips[["edgt_household_id", "edgt_person_id"]]).isin(person_keys)]
     trips_length2 = len(df_trips)
     tripsdiff     = trips_length1 - trips_length2
     tripsreldiff  = tripsdiff / trips_length1 * 100
@@ -141,7 +143,8 @@ def execute(context):
     df_trips = hts.compute_first_last(df_trips)
 
     # Weight
-    df_persons["person_weight"]       = df_persons["COEP"].astype(float)
+    # ADISP naming: COE1 = weight for all persons, COEP = weight for persons who answered the travel section
+    df_persons["person_weight"]       = df_persons["COE1"].astype(float)
     df_households["household_weight"] = df_households["COE0"].astype(float)
 
     # Clean age
@@ -241,9 +244,9 @@ def execute(context):
 
     # Add weight to trips
     df_trips = pd.merge(
-        df_trips, df_persons[["person_id", "COE1"]], on = "person_id", how = "left"
-    ).rename(columns = { "COE1": "trip_weight" })
-    df_persons["trip_weight"] = df_persons["COE1"]
+        df_trips, df_persons[["person_id", "COEP"]], on = "person_id", how = "left"
+    ).rename(columns = { "COEP": "trip_weight" })
+    df_persons["trip_weight"] = df_persons["COEP"]
 
     # Chain length
     df_count = df_trips[["person_id"]].groupby("person_id").size().reset_index(name = "number_of_trips")
